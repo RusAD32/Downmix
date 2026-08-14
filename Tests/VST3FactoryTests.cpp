@@ -1,6 +1,8 @@
 #include <pluginterfaces/base/ipluginbase.h>
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
 #include <pluginterfaces/vst/ivstcomponent.h>
+#include <pluginterfaces/vst/ivsteditcontroller.h>
+#include <pluginterfaces/vst/ivstmessage.h>
 
 #include <filesystem>
 #include <iostream>
@@ -175,11 +177,76 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
         return false;
 
     auto* component = static_cast<Steinberg::Vst::IComponent*> (object);
+    auto ok = true;
 
     if (component->initialize (nullptr) != Steinberg::kResultOk)
     {
         component->release();
         return false;
+    }
+
+    Steinberg::TUID controllerCid {};
+    void* controllerObject = nullptr;
+
+    if (component->getControllerClassId (controllerCid) != Steinberg::kResultOk
+        || factory.createInstance (controllerCid,
+                                   Steinberg::Vst::IEditController::iid,
+                                   &controllerObject) != Steinberg::kResultOk
+        || controllerObject == nullptr)
+    {
+        std::cerr << "Downmix does not expose an edit controller\n";
+        ok = false;
+    }
+    else
+    {
+        auto* controller = static_cast<Steinberg::Vst::IEditController*> (controllerObject);
+
+        if (controller->initialize (nullptr) != Steinberg::kResultOk)
+        {
+            std::cerr << "Downmix edit controller could not be initialized\n";
+            ok = false;
+        }
+        else
+        {
+            void* componentConnectionObject = nullptr;
+            void* controllerConnectionObject = nullptr;
+            const auto haveConnections = component->queryInterface (
+                    Steinberg::Vst::IConnectionPoint::iid,
+                    &componentConnectionObject) == Steinberg::kResultOk
+                && componentConnectionObject != nullptr
+                && controller->queryInterface (
+                    Steinberg::Vst::IConnectionPoint::iid,
+                    &controllerConnectionObject) == Steinberg::kResultOk
+                && controllerConnectionObject != nullptr;
+            auto* componentConnection = static_cast<Steinberg::Vst::IConnectionPoint*> (
+                componentConnectionObject);
+            auto* controllerConnection = static_cast<Steinberg::Vst::IConnectionPoint*> (
+                controllerConnectionObject);
+
+            if (! haveConnections
+                || componentConnection->connect (controllerConnection) != Steinberg::kResultOk
+                || controllerConnection->connect (componentConnection) != Steinberg::kResultOk)
+            {
+                std::cerr << "Downmix component/controller connection failed\n";
+                ok = false;
+            }
+
+            if (componentConnection != nullptr && controllerConnection != nullptr)
+            {
+                controllerConnection->disconnect (componentConnection);
+                componentConnection->disconnect (controllerConnection);
+            }
+
+            if (controllerConnection != nullptr)
+                controllerConnection->release();
+
+            if (componentConnection != nullptr)
+                componentConnection->release();
+
+            controller->terminate();
+        }
+
+        controller->release();
     }
 
     void* audioProcessorObject = nullptr;
@@ -191,25 +258,50 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
         audioProcessorObject);
     Steinberg::Vst::BusInfo inputInfo {};
     Steinberg::Vst::BusInfo outputInfo {};
-    const auto ok = component->getBusCount (Steinberg::Vst::kAudio,
-                                            Steinberg::Vst::kInput) == 1
-                 && component->getBusCount (Steinberg::Vst::kAudio,
-                                            Steinberg::Vst::kOutput) == 1
-                 && component->getBusInfo (Steinberg::Vst::kAudio,
-                                           Steinberg::Vst::kInput,
-                                           0,
-                                           inputInfo) == Steinberg::kResultOk
-                 && component->getBusInfo (Steinberg::Vst::kAudio,
-                                           Steinberg::Vst::kOutput,
-                                           0,
-                                           outputInfo) == Steinberg::kResultOk
-                 && inputInfo.channelCount == 6
-                 && outputInfo.channelCount == 2
-                 && gotAudioProcessor
-                 && audioProcessor->getTailSamples() == Steinberg::Vst::kNoTail;
+    ok = component->getBusCount (Steinberg::Vst::kAudio,
+                                 Steinberg::Vst::kInput) == 1
+      && component->getBusCount (Steinberg::Vst::kAudio,
+                                 Steinberg::Vst::kOutput) == 1
+      && component->getBusInfo (Steinberg::Vst::kAudio,
+                                Steinberg::Vst::kInput,
+                                0,
+                                inputInfo) == Steinberg::kResultOk
+      && component->getBusInfo (Steinberg::Vst::kAudio,
+                                Steinberg::Vst::kOutput,
+                                0,
+                                outputInfo) == Steinberg::kResultOk
+      && inputInfo.channelCount == 6
+      && outputInfo.channelCount == 2
+      && gotAudioProcessor
+      && ok;
 
     if (audioProcessor != nullptr)
+    {
+        Steinberg::Vst::ProcessSetup setup {};
+        setup.processMode = Steinberg::Vst::kRealtime;
+        setup.symbolicSampleSize = Steinberg::Vst::kSample32;
+        setup.maxSamplesPerBlock = 512;
+        setup.sampleRate = 48000.0;
+
+        if (audioProcessor->setupProcessing (setup) != Steinberg::kResultOk
+            || component->setActive (true) != Steinberg::kResultOk)
+        {
+            std::cerr << "Downmix could not enter active 48 kHz processing\n";
+            ok = false;
+        }
+        else
+        {
+            if (audioProcessor->getTailSamples() != Steinberg::Vst::kNoTail)
+            {
+                std::cerr << "Downmix reports an unexpected processing tail\n";
+                ok = false;
+            }
+
+            component->setActive (false);
+        }
+
         audioProcessor->release();
+    }
 
     component->terminate();
     component->release();
