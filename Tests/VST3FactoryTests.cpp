@@ -175,6 +175,13 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
         return false;
 
     auto* component = static_cast<Steinberg::Vst::IComponent*> (object);
+
+    if (component->initialize (nullptr) != Steinberg::kResultOk)
+    {
+        component->release();
+        return false;
+    }
+
     void* audioProcessorObject = nullptr;
     const auto gotAudioProcessor = component->queryInterface (
         Steinberg::Vst::IAudioProcessor::iid,
@@ -204,6 +211,7 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
     if (audioProcessor != nullptr)
         audioProcessor->release();
 
+    component->terminate();
     component->release();
     return ok;
 }

@@ -161,6 +161,7 @@ if (DOWNMIX_BUILD_TESTS)
         juce::juce_recommended_warning_flags)
 
     add_test(NAME Downmix.Processor COMMAND DownmixTests)
+    set_tests_properties(Downmix.Processor PROPERTIES TIMEOUT 60)
 
     add_executable(DownmixBenchmark)
 
@@ -211,5 +212,6 @@ if (DOWNMIX_BUILD_TESTS)
 
         add_test(NAME Downmix.VST3Factory
             COMMAND DownmixVST3FactoryTests "$<TARGET_FILE:Downmix_VST3>")
+        set_tests_properties(Downmix.VST3Factory PROPERTIES TIMEOUT 60)
     endif()
 endif()

@@ -84,9 +84,18 @@ jobs:
           cmake --build build-ci --config Release
           --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
           --parallel 4
-      - name: Unit and factory tests
+      - name: Processor tests
         shell: pwsh
-        run: ctest --test-dir build-ci -C Release --output-on-failure
+        timeout-minutes: 2
+        run: >-
+          ctest --test-dir build-ci -C Release
+          --tests-regex Downmix.Processor --output-on-failure
+      - name: VST3 factory test
+        shell: pwsh
+        timeout-minutes: 2
+        run: >-
+          ctest --test-dir build-ci -C Release
+          --tests-regex Downmix.VST3Factory --output-on-failure
       - name: Performance diagnostic
         shell: pwsh
         run: |
