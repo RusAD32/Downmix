@@ -18,8 +18,11 @@ This repository contains the minimal working 5.1-to-stereo plug-in. It defines:
 - a minimal editor based on Distance's purple OnWave visual language;
 - a preset name plus an explicit, separately displayed channel sequence;
 - event-driven UI repainting with no editor timer or animation loop;
+- one packed parameter snapshot per audio block and specialised matrix paths
+  that do not read the LFE channel while **Drop LFE** is enabled;
 - impulse tests for every physical input in every preset;
-- processor and dynamically loaded VST3-factory bus-layout tests.
+- processor and dynamically loaded VST3-factory bus-layout tests;
+- cross-platform CI builds, validation logs, and downloadable VST3 bundles.
 
 The fixed matrix is:
 
@@ -62,6 +65,23 @@ cmake --preset macos-release-universal
 cmake --build --preset macos-release-universal --target Downmix_All DownmixTests DownmixVST3FactoryTests
 ctest --preset macos-release-universal
 ```
+
+Linux x64 release:
+
+```sh
+cmake --preset linux-release-x64
+cmake --build --preset linux-release-x64 --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
+ctest --preset linux-release-x64
+```
+
+## Continuous integration
+
+Every push and pull request builds and tests Release VST3 bundles on macOS,
+Windows, and Linux. Each job runs the processor and VST3-factory tests, records
+the non-gating `DownmixBenchmark` diagnostic, and validates the bundle with
+pluginval 1.0.4 at strictness level 5. The workflow publishes the platform VST3
+archive and the benchmark/pluginval logs as separate downloadable artifacts for
+30 days.
 
 See `DEVELOPMENT_PLAN.md` for the completed automated checks and remaining
 host validation.

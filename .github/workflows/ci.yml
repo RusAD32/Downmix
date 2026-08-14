@@ -1,0 +1,203 @@
+name: Build, test and validate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download pluginval 1.0.4
+        run: |
+          curl --fail --location \
+            https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip \
+            --output pluginval.zip
+          unzip -q pluginval.zip
+          xattr -dr com.apple.quarantine pluginval.app || true
+      - name: Configure Universal Release
+        run: >-
+          cmake --preset macos-release-universal
+          -DDOWNMIX_PLUGINVAL_EXECUTABLE=${{ github.workspace }}/pluginval.app/Contents/MacOS/pluginval
+      - name: Build VST3 and tests
+        run: >-
+          cmake --build --preset macos-release-universal
+          --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
+          --parallel 4
+      - name: Unit and factory tests
+        run: ctest --preset macos-release-universal --output-on-failure
+      - name: Performance diagnostic
+        run: |
+          mkdir -p build-macos/release-universal/performance-results
+          ./build-macos/release-universal/DownmixBenchmark 2>&1 |
+            tee build-macos/release-universal/performance-results/quick.txt
+      - name: pluginval strictness 5
+        timeout-minutes: 10
+        run: |
+          mkdir -p build-macos/release-universal/pluginval-results
+          cmake --build --preset macos-release-universal --target DownmixPluginval 2>&1 |
+            tee build-macos/release-universal/pluginval-results/ci-console.log
+      - name: Stage macOS VST3
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            build-macos/release-universal/Downmix_artefacts/Release/VST3/Downmix.vst3 \
+            dist/Downmix-macOS-universal.zip
+      - name: Upload macOS Universal VST3
+        uses: actions/upload-artifact@v7
+        with:
+          name: Downmix-VST3-macOS-universal
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload macOS validation logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Downmix-validation-macOS
+          path: |
+            build-macos/release-universal/pluginval-results
+            build-macos/release-universal/performance-results
+          if-no-files-found: ignore
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download pluginval 1.0.4
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip `
+            -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+      - name: Configure Release
+        shell: pwsh
+        run: >-
+          cmake -S . -B build-ci -G "Visual Studio 17 2022" -A x64
+          -DDOWNMIX_BUILD_TESTS=ON
+          -DDOWNMIX_PLUGINVAL_EXECUTABLE="${{ github.workspace }}/pluginval/pluginval.exe"
+      - name: Build VST3 and tests
+        shell: pwsh
+        run: >-
+          cmake --build build-ci --config Release
+          --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
+          --parallel 4
+      - name: Unit and factory tests
+        shell: pwsh
+        run: ctest --test-dir build-ci -C Release --output-on-failure
+      - name: Performance diagnostic
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build-ci/performance-results | Out-Null
+          & build-ci/Release/DownmixBenchmark.exe 2>&1 |
+            Tee-Object build-ci/performance-results/quick.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: pluginval strictness 5
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build-ci/pluginval-results | Out-Null
+          cmake --build build-ci --config Release --target DownmixPluginval 2>&1 |
+            Tee-Object build-ci/pluginval-results/ci-console.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage Windows VST3
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive `
+            -Path "build-ci/Downmix_artefacts/Release/VST3/Downmix.vst3" `
+            -DestinationPath "dist/Downmix-Windows-x64.zip"
+      - name: Upload Windows x64 VST3
+        uses: actions/upload-artifact@v7
+        with:
+          name: Downmix-VST3-Windows-x64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Windows validation logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Downmix-validation-Windows
+          path: |
+            build-ci/pluginval-results
+            build-ci/performance-results
+          if-no-files-found: ignore
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download pluginval 1.0.4
+        run: |
+          curl --fail --location \
+            https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip \
+            --output pluginval.zip
+          unzip -q pluginval.zip -d pluginval
+          chmod +x pluginval/pluginval
+      - name: Install JUCE Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends \
+            libasound2-dev \
+            libfontconfig1-dev \
+            libfreetype-dev \
+            libjack-jackd2-dev \
+            libx11-dev \
+            libxcomposite-dev \
+            libxcursor-dev \
+            libxext-dev \
+            libxinerama-dev \
+            libxrandr-dev \
+            libxrender-dev \
+            ladspa-sdk \
+            ninja-build \
+            xauth \
+            xvfb
+      - name: Configure Linux x64 Release
+        run: >-
+          cmake --preset linux-release-x64
+          -DDOWNMIX_PLUGINVAL_EXECUTABLE=${{ github.workspace }}/pluginval/pluginval
+      - name: Build VST3 and tests
+        run: >-
+          cmake --build --preset linux-release-x64
+          --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
+          --parallel 4
+      - name: Unit and factory tests
+        run: xvfb-run -a ctest --preset linux-release-x64 --output-on-failure
+      - name: Performance diagnostic
+        run: |
+          mkdir -p build-linux/release-x64/performance-results
+          xvfb-run -a ./build-linux/release-x64/DownmixBenchmark 2>&1 |
+            tee build-linux/release-x64/performance-results/quick.txt
+      - name: pluginval strictness 5
+        timeout-minutes: 10
+        run: |
+          mkdir -p build-linux/release-x64/pluginval-results
+          xvfb-run -a cmake --build --preset linux-release-x64 \
+            --target DownmixPluginval 2>&1 |
+            tee build-linux/release-x64/pluginval-results/ci-console.log
+      - name: Stage Linux VST3
+        run: |
+          mkdir -p dist
+          tar -C build-linux/release-x64/Downmix_artefacts/Release/VST3 \
+            -czf dist/Downmix-Linux-x64.tar.gz \
+            Downmix.vst3
+      - name: Upload Linux x64 VST3
+        uses: actions/upload-artifact@v7
+        with:
+          name: Downmix-VST3-Linux-x64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Linux validation logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Downmix-validation-Linux
+          path: |
+            build-linux/release-x64/pluginval-results
+            build-linux/release-x64/performance-results
+          if-no-files-found: ignore

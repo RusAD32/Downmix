@@ -273,6 +273,19 @@ void testProjectState()
     expect (restored.getParameters().getRawParameterValue (
                 downmix::ParameterIds::dropLfe)->load() < 0.5f,
             "project state restores LFE policy");
+
+    float left = 0.0f;
+    float right = 0.0f;
+    runImpulse (restored, 0, left, right);
+    expectNear (left, downmix::boostedCenterGain,
+                "restored packed config applies DTS center to left");
+    expectNear (right, downmix::boostedCenterGain,
+                "restored packed config applies DTS center to right");
+    runImpulse (restored, 5, left, right);
+    expectNear (left, downmix::includedLfeGain,
+                "restored packed config includes LFE on left");
+    expectNear (right, downmix::includedLfeGain,
+                "restored packed config includes LFE on right");
 }
 
 void testGlobalSettingsAndProjectPrecedence()

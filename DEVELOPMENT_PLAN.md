@@ -57,9 +57,17 @@ buffer pointers, and performs the fixed per-sample sums.
 - zero heap allocations during a warmed-up `processBlock` call;
 - editor construction and the four preset name/sequence contracts.
 
+`DownmixBenchmark` records the Release processing cost for representative block
+sizes, all non-default option paths, and channel orders. It is a diagnostic, not
+a machine-dependent pass/fail threshold. The hot path uses one packed atomic
+configuration snapshot per block; the default dropped-LFE path does not touch
+the LFE sample buffer.
+
 `DownmixVST3FactoryTests` dynamically loads the built VST3 and checks that it
 exposes exactly one audio component with one six-channel input bus and one
-two-channel output bus.
+two-channel output bus. CI runs these checks plus pluginval strictness 5 on
+macOS, Windows, and Linux, and publishes each VST3 bundle and its validation
+logs as downloadable artifacts.
 
 ## Manual host verification still required per release
 

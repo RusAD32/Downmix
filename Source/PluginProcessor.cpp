@@ -8,6 +8,11 @@
 
 namespace
 {
+constexpr auto channelOrderMask = std::uint8_t { 0x03 };
+constexpr auto boostCenterMask = std::uint8_t { 0x04 };
+constexpr auto dropLfeMask = std::uint8_t { 0x08 };
+static_assert (std::atomic<std::uint8_t>::is_always_lock_free);
+
 juce::StringArray makeChannelOrderNames()
 {
     juce::StringArray names;
@@ -16,6 +21,74 @@ juce::StringArray makeChannelOrderNames()
         names.add (preset.name);
 
     return names;
+}
+
+std::uint8_t makeProcessingConfig (float channelOrder,
+                                   float boostCenter,
+                                   float dropLfe) noexcept
+{
+    const auto maximumIndex = static_cast<int> (
+        downmix::channelOrderPresets.size()) - 1;
+    const auto preset = static_cast<std::uint8_t> (juce::jlimit (
+        0, maximumIndex, juce::roundToInt (channelOrder)));
+
+    return static_cast<std::uint8_t> (
+        preset
+        | (boostCenter >= 0.5f ? boostCenterMask : 0)
+        | (dropLfe >= 0.5f ? dropLfeMask : 0));
+}
+
+template <bool boostCenter, bool includeLfe>
+void processMatrix (juce::AudioBuffer<float>& buffer,
+                    downmix::ChannelOrderPreset::ChannelIndices channels) noexcept
+{
+    constexpr auto centerGain = boostCenter
+                                  ? downmix::boostedCenterGain
+                                  : downmix::reducedGain;
+    const auto* leftInput = buffer.getReadPointer (static_cast<int> (channels.left));
+    const auto* rightInput = buffer.getReadPointer (static_cast<int> (channels.right));
+    const auto* centerInput = buffer.getReadPointer (static_cast<int> (channels.centre));
+    const auto* leftSurroundInput = buffer.getReadPointer (
+        static_cast<int> (channels.leftSurround));
+    const auto* rightSurroundInput = buffer.getReadPointer (
+        static_cast<int> (channels.rightSurround));
+    const auto* lfeInput = [&]() noexcept
+    {
+        if constexpr (includeLfe)
+            return buffer.getReadPointer (static_cast<int> (channels.lfe));
+        else
+            return static_cast<const float*> (nullptr);
+    }();
+    auto* leftOutput = buffer.getWritePointer (0);
+    auto* rightOutput = buffer.getWritePointer (1);
+
+    for (auto sample = 0; sample < buffer.getNumSamples(); ++sample)
+    {
+        // Capture both physical outputs before either in-place channel is
+        // overwritten. This is required by layouts with C/L/R in slots 0..2.
+        const auto left = leftInput[sample];
+        const auto right = rightInput[sample];
+        const auto center = centerInput[sample];
+        const auto leftSurround = leftSurroundInput[sample];
+        const auto rightSurround = rightSurroundInput[sample];
+
+        auto leftSum = left
+                     + center * centerGain
+                     + leftSurround * downmix::reducedGain;
+        auto rightSum = right
+                      + center * centerGain
+                      + rightSurround * downmix::reducedGain;
+
+        if constexpr (includeLfe)
+        {
+            const auto lfe = lfeInput[sample] * downmix::includedLfeGain;
+            leftSum += lfe;
+            rightSum += lfe;
+        }
+
+        leftOutput[sample] = leftSum;
+        rightOutput[sample] = rightSum;
+    }
 }
 }
 
@@ -61,6 +134,13 @@ DownmixAudioProcessor::DownmixAudioProcessor (
     jassert (channelOrderValue != nullptr);
     jassert (boostCenterValue != nullptr);
     jassert (dropLfeValue != nullptr);
+
+    processingConfig.store (
+        makeProcessingConfig (
+            channelOrderValue != nullptr ? channelOrderValue->load() : 0.0f,
+            boostCenterValue != nullptr ? boostCenterValue->load() : 0.0f,
+            dropLfeValue != nullptr ? dropLfeValue->load() : 1.0f),
+        std::memory_order_relaxed);
 
     for (const auto* parameterId : { downmix::ParameterIds::channelOrder,
                                      downmix::ParameterIds::boostCenter,
@@ -158,58 +238,33 @@ void DownmixAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 {
     juce::ScopedNoDenormals noDenormals;
 
-    if (buffer.getNumChannels() < 6
-        || channelOrderValue == nullptr
-        || boostCenterValue == nullptr
-        || dropLfeValue == nullptr)
+    if (buffer.getNumChannels() < 6)
     {
         buffer.clear();
         return;
     }
 
-    const auto presetIndex = juce::jlimit (
-        0,
-        static_cast<int> (downmix::channelOrderPresets.size()) - 1,
-        juce::roundToInt (channelOrderValue->load (std::memory_order_relaxed)));
+    const auto config = processingConfig.load (std::memory_order_relaxed);
+    const auto presetIndex = static_cast<std::size_t> (config & channelOrderMask);
     const auto channels = downmix::channelOrderPresets[
-        static_cast<std::size_t> (presetIndex)].channels;
-    const auto centerGain = boostCenterValue->load (std::memory_order_relaxed) >= 0.5f
-                                ? downmix::boostedCenterGain
-                                : downmix::reducedGain;
-    const auto lfeGain = dropLfeValue->load (std::memory_order_relaxed) >= 0.5f
-                             ? 0.0f
-                             : downmix::includedLfeGain;
+        presetIndex].channels;
+    const auto boostCenter = (config & boostCenterMask) != 0;
+    const auto includeLfe = (config & dropLfeMask) == 0;
 
-    const auto* leftInput = buffer.getReadPointer (static_cast<int> (channels.left));
-    const auto* rightInput = buffer.getReadPointer (static_cast<int> (channels.right));
-    const auto* centerInput = buffer.getReadPointer (static_cast<int> (channels.centre));
-    const auto* lfeInput = buffer.getReadPointer (static_cast<int> (channels.lfe));
-    const auto* leftSurroundInput = buffer.getReadPointer (
-        static_cast<int> (channels.leftSurround));
-    const auto* rightSurroundInput = buffer.getReadPointer (
-        static_cast<int> (channels.rightSurround));
-    auto* leftOutput = buffer.getWritePointer (0);
-    auto* rightOutput = buffer.getWritePointer (1);
-
-    for (auto sample = 0; sample < buffer.getNumSamples(); ++sample)
+    if (boostCenter)
     {
-        // All inputs are captured before either in-place output is written.
-        // This keeps layouts with C/L/R in physical channels 0..2 correct.
-        const auto left = leftInput[sample];
-        const auto right = rightInput[sample];
-        const auto center = centerInput[sample];
-        const auto lfe = lfeInput[sample];
-        const auto leftSurround = leftSurroundInput[sample];
-        const auto rightSurround = rightSurroundInput[sample];
-
-        leftOutput[sample] = left
-                           + center * centerGain
-                           + leftSurround * downmix::reducedGain
-                           + lfe * lfeGain;
-        rightOutput[sample] = right
-                            + center * centerGain
-                            + rightSurround * downmix::reducedGain
-                            + lfe * lfeGain;
+        if (includeLfe)
+            processMatrix<true, true> (buffer, channels);
+        else
+            processMatrix<true, false> (buffer, channels);
+    }
+    else if (includeLfe)
+    {
+        processMatrix<false, true> (buffer, channels);
+    }
+    else
+    {
+        processMatrix<false, false> (buffer, channels);
     }
 }
 
@@ -266,11 +321,51 @@ DownmixAudioProcessor::createParameterLayout (downmix::PersistentValues defaults
     return layout;
 }
 
-void DownmixAudioProcessor::parameterChanged (const juce::String&, float)
+void DownmixAudioProcessor::parameterChanged (const juce::String& parameterId,
+                                               float newValue)
 {
+    updateProcessingConfig (parameterId, newValue);
+
     if (globalSettingsStore != nullptr
         && ! restoringProjectState.load (std::memory_order_acquire))
         globalSettingsDirty.store (true, std::memory_order_release);
+}
+
+void DownmixAudioProcessor::updateProcessingConfig (
+    const juce::String& parameterId, float newValue) noexcept
+{
+    auto mask = std::uint8_t { 0 };
+    auto bits = std::uint8_t { 0 };
+
+    if (parameterId == downmix::ParameterIds::channelOrder)
+    {
+        mask = channelOrderMask;
+        bits = static_cast<std::uint8_t> (juce::jlimit (
+            0,
+            static_cast<int> (downmix::channelOrderPresets.size()) - 1,
+            juce::roundToInt (newValue)));
+    }
+    else if (parameterId == downmix::ParameterIds::boostCenter)
+    {
+        mask = boostCenterMask;
+        bits = newValue >= 0.5f ? boostCenterMask : 0;
+    }
+    else if (parameterId == downmix::ParameterIds::dropLfe)
+    {
+        mask = dropLfeMask;
+        bits = newValue >= 0.5f ? dropLfeMask : 0;
+    }
+    else
+    {
+        return;
+    }
+
+    auto current = processingConfig.load (std::memory_order_relaxed);
+    auto updated = static_cast<std::uint8_t> ((current & ~mask) | bits);
+
+    while (! processingConfig.compare_exchange_weak (
+        current, updated, std::memory_order_relaxed, std::memory_order_relaxed))
+        updated = static_cast<std::uint8_t> ((current & ~mask) | bits);
 }
 
 void DownmixAudioProcessor::timerCallback()

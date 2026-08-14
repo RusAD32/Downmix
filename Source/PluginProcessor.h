@@ -2,6 +2,8 @@
 
 #include <JuceHeader.h>
 
+#include <cstdint>
+
 #include "GlobalSettings.h"
 
 class DownmixAudioProcessor final : public juce::AudioProcessor,
@@ -55,12 +57,14 @@ private:
     void parameterChanged (const juce::String& parameterId, float newValue) override;
     void timerCallback() override;
     void persistCurrentValues();
+    void updateProcessingConfig (const juce::String& parameterId, float newValue) noexcept;
 
     juce::AudioProcessorValueTreeState parameters;
     downmix::GlobalSettingsStore* const globalSettingsStore;
     std::atomic<float>* channelOrderValue = nullptr;
     std::atomic<float>* boostCenterValue = nullptr;
     std::atomic<float>* dropLfeValue = nullptr;
+    std::atomic<std::uint8_t> processingConfig { 0 };
     std::atomic<bool> restoringProjectState { false };
     std::atomic<bool> globalSettingsDirty { false };
 

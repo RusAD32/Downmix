@@ -107,6 +107,34 @@ if (APPLE)
 endif()
 
 option(DOWNMIX_BUILD_TESTS "Build the Downmix processor tests" ON)
+set(DOWNMIX_PLUGINVAL_EXECUTABLE "" CACHE FILEPATH
+    "Optional pluginval executable used by the DownmixPluginval target")
+
+if (DOWNMIX_PLUGINVAL_EXECUTABLE)
+    if (NOT EXISTS "${DOWNMIX_PLUGINVAL_EXECUTABLE}")
+        message(FATAL_ERROR
+            "DOWNMIX_PLUGINVAL_EXECUTABLE does not exist: ${DOWNMIX_PLUGINVAL_EXECUTABLE}")
+    endif()
+
+    set(downmix_pluginval_output "${CMAKE_CURRENT_BINARY_DIR}/pluginval-results")
+    get_target_property(downmix_pluginval_target
+        Downmix_VST3 JUCE_PLUGIN_ARTEFACT_FILE)
+
+    if (NOT downmix_pluginval_target)
+        message(FATAL_ERROR "JUCE_PLUGIN_ARTEFACT_FILE is not set for Downmix_VST3")
+    endif()
+
+    add_custom_target(DownmixPluginval
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${downmix_pluginval_output}"
+        COMMAND "${DOWNMIX_PLUGINVAL_EXECUTABLE}"
+            --strictness-level 5
+            --validate-in-process
+            --output-dir "${downmix_pluginval_output}"
+            "${downmix_pluginval_target}"
+        DEPENDS Downmix_VST3
+        USES_TERMINAL
+        VERBATIM)
+endif()
 
 if (DOWNMIX_BUILD_TESTS)
     enable_testing()
@@ -134,7 +162,28 @@ if (DOWNMIX_BUILD_TESTS)
 
     add_test(NAME Downmix.Processor COMMAND DownmixTests)
 
-    if (WIN32 OR APPLE)
+    add_executable(DownmixBenchmark)
+
+    target_sources(DownmixBenchmark PRIVATE
+        Tests/PerformanceBenchmark.cpp)
+
+    target_include_directories(DownmixBenchmark PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+        "${CMAKE_CURRENT_BINARY_DIR}/Downmix_artefacts/JuceLibraryCode"
+        "${JUCE_MODULES_DIR}")
+
+    target_compile_definitions(DownmixBenchmark PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0)
+
+    target_link_libraries(DownmixBenchmark PRIVATE
+        Downmix
+        DownmixResources
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+
+    if (WIN32 OR UNIX)
         add_executable(DownmixVST3FactoryTests)
 
         target_sources(DownmixVST3FactoryTests PRIVATE
@@ -142,12 +191,20 @@ if (DOWNMIX_BUILD_TESTS)
             "${JUCE_MODULES_DIR}/juce_audio_processors_headless/format_types/VST3_SDK/pluginterfaces/base/coreiids.cpp"
             "${JUCE_MODULES_DIR}/juce_audio_processors_headless/format_types/VST3_SDK/public.sdk/source/vst/vstinitiids.cpp")
 
-        target_include_directories(DownmixVST3FactoryTests PRIVATE
+        # Keep this a plain VST3 SDK client. Loading JUCE into both the test
+        # process and the plug-in creates independent JUCE global state.
+        target_include_directories(DownmixVST3FactoryTests SYSTEM PRIVATE
             "${JUCE_MODULES_DIR}/juce_audio_processors_headless/format_types/VST3_SDK")
+        target_compile_features(DownmixVST3FactoryTests PRIVATE cxx_std_20)
+        target_link_libraries(DownmixVST3FactoryTests PRIVATE
+            juce::juce_recommended_warning_flags)
 
         if (APPLE)
             target_link_libraries(DownmixVST3FactoryTests PRIVATE
                 "-framework CoreFoundation")
+        elseif (UNIX)
+            target_link_libraries(DownmixVST3FactoryTests PRIVATE
+                ${CMAKE_DL_LIBS})
         endif()
 
         add_dependencies(DownmixVST3FactoryTests Downmix_VST3)
