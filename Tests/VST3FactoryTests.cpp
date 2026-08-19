@@ -349,6 +349,7 @@ int main (int argc, char** argv)
     ok = ok
       && audioClasses.size() == 1
       && std::string (audioClasses.front().name) == "Downmix"
+      && std::string (audioClasses.front().vendor) == "RusAD"
       && checkBuses (*factory2, audioClasses.front());
 
     if (factory2 != nullptr)

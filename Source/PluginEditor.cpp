@@ -23,25 +23,25 @@ juce::String makePresetMenuText (const downmix::ChannelOrderPreset& preset)
     return juce::String (preset.name) + "\n" + preset.displayedOrder;
 }
 
-void drawOnWaveLogo (juce::Graphics& graphics,
-                     const juce::Image& onWaveLogo,
-                     juce::Rectangle<float> bounds)
+void drawRusADLogo (juce::Graphics& graphics,
+                    const juce::Image& RusADLogo,
+                    juce::Rectangle<float> bounds)
 {
-    if (onWaveLogo.isValid())
+    if (RusADLogo.isValid())
     {
         graphics.saveState();
         graphics.setOpacity (1.0f);
-        graphics.drawImage (onWaveLogo, bounds,
+        graphics.drawImage (RusADLogo, bounds,
                             juce::RectanglePlacement::centred,
-                            true);
+                            false);
         graphics.restoreState();
     }
 }
 }
 
-struct DownmixAudioProcessorEditor::OnWaveLookAndFeel final : juce::LookAndFeel_V4
+struct DownmixAudioProcessorEditor::RusADLookAndFeel final : juce::LookAndFeel_V4
 {
-    OnWaveLookAndFeel()
+    RusADLookAndFeel()
     {
         setColour (juce::PopupMenu::backgroundColourId, backgroundSoftColour);
         setColour (juce::PopupMenu::textColourId, textColour);
@@ -274,13 +274,13 @@ struct DownmixAudioProcessorEditor::OnWaveLookAndFeel final : juce::LookAndFeel_
 DownmixAudioProcessorEditor::DownmixAudioProcessorEditor (DownmixAudioProcessor& p)
     : AudioProcessorEditor (&p),
       audioProcessor (p),
-      onWaveLookAndFeel (std::make_unique<OnWaveLookAndFeel>())
+      rusadLookAndFeel (std::make_unique<RusADLookAndFeel>())
 {
-    setLookAndFeel (onWaveLookAndFeel.get());
+    setLookAndFeel (rusadLookAndFeel.get());
     setOpaque (true);
-    onWaveLogo = juce::ImageCache::getFromMemory (
-        BinaryData::OnWaveLogo_png,
-        BinaryData::OnWaveLogo_pngSize);
+    RusADLogo = juce::ImageCache::getFromMemory (
+        BinaryData::RusADLogo_png,
+        BinaryData::RusADLogo_pngSize);
 
     titleLabel.setText ("DOWNMIX", juce::dontSendNotification);
     titleLabel.setFont (juce::FontOptions { 24.0f, juce::Font::bold });
@@ -348,7 +348,7 @@ void DownmixAudioProcessorEditor::paint (juce::Graphics& graphics)
     graphics.fillRoundedRectangle (panel, 10.0f);
     graphics.setColour (borderColour);
     graphics.drawRoundedRectangle (panel.reduced (0.5f), 10.0f, 1.0f);
-    drawOnWaveLogo (graphics, onWaveLogo, onWaveLogoBounds.toFloat());
+    drawRusADLogo (graphics, RusADLogo, RusADLogoBounds.toFloat());
 }
 
 void DownmixAudioProcessorEditor::resized()
@@ -356,8 +356,8 @@ void DownmixAudioProcessorEditor::resized()
     auto area = getLocalBounds().reduced (28, 22);
 
     auto header = area.removeFromTop (42);
-    onWaveLogoBounds = header.removeFromLeft (48).reduced (2, 5);
-    header.removeFromLeft (10);
+    RusADLogoBounds = header.removeFromLeft (32);
+    header.removeFromLeft (8);
     titleLabel.setBounds (header.removeFromLeft (192));
     formatLabel.setBounds (header.removeFromRight (108).reduced (0, 5));
 

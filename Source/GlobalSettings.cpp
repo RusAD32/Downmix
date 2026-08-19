@@ -64,7 +64,7 @@ juce::PropertiesFile::Options GlobalSettingsStore::createOptions()
     juce::PropertiesFile::Options options;
     options.applicationName = "Downmix";
     options.filenameSuffix = "settings";
-    options.folderName = "OnWave";
+    options.folderName = "RusAD";
     options.osxLibrarySubFolder = "Application Support";
     options.commonToAllUsers = false;
     options.ignoreCaseOfKeyNames = false;

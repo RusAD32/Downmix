@@ -1,6 +1,6 @@
 # Downmix
 
-Downmix is an OnWave JUCE plug-in intended to turn a six-channel 5.1 source
+Downmix is a RusAD JUCE plug-in intended to turn a six-channel 5.1 source
 into a two-channel monitoring signal for actors working with video in REAPER.
 The UI is deliberately small: choose the incoming channel order, optionally
 boost the centre channel, and decide whether to discard LFE.
@@ -14,8 +14,8 @@ This repository contains the minimal working 5.1-to-stereo plug-in. It defines:
 - fixed ITU/SMPTE, REAPER/VLC, Film, and DTS/MPEG-D channel-order presets;
 - direct Lo/Ro summing with no trim, limiting, normalisation, or LFE filtering;
 - project-state restoration through JUCE APVTS;
-- process-wide last-used defaults stored in the user's OnWave settings;
-- a minimal editor based on Distance's purple OnWave visual language;
+- process-wide last-used defaults stored in the user's RusAD settings;
+- a minimal editor based on Distance's purple RusAD visual language;
 - a preset name plus an explicit, separately displayed channel sequence;
 - event-driven UI repainting with no editor timer or animation loop;
 - one packed parameter snapshot per audio block and specialised matrix paths
@@ -44,7 +44,7 @@ project. Loading an old project state does not overwrite those global defaults
 unless a parameter is subsequently changed.
 
 The global settings file is stored through JUCE `PropertiesFile` under the
-per-user `OnWave` application-data directory. Writes are deferred off the audio
+per-user `RusAD` application-data directory. Writes are deferred off the audio
 callback.
 
 ## Requirements and build

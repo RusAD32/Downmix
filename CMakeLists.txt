@@ -40,10 +40,10 @@ endif()
 
 juce_add_plugin(Downmix
     VERSION 0.1.0
-    COMPANY_NAME "OnWave"
-    COMPANY_WEBSITE "https://onwavedub.org"
-    BUNDLE_ID "org.onwavedub.Downmix"
-    PLUGIN_MANUFACTURER_CODE OnWv
+    COMPANY_NAME "RusAD"
+    COMPANY_WEBSITE "https://github.com/RusAD32"
+    BUNDLE_ID "org.rusad.Downmix"
+    PLUGIN_MANUFACTURER_CODE RsAD
     PLUGIN_CODE DnMx
     FORMATS VST3 Standalone
     PRODUCT_NAME "Downmix"
@@ -63,7 +63,12 @@ juce_generate_juce_header(Downmix)
 juce_add_binary_data(DownmixResources
     NAMESPACE BinaryData
     SOURCES
-        Resources/OnWaveLogo.png)
+        Resources/RusADLogo.png)
+
+configure_file(
+    Resources/moduleinfo.json.in
+    "${CMAKE_CURRENT_BINARY_DIR}/Downmix-moduleinfo.json"
+    @ONLY)
 
 target_sources(Downmix PRIVATE
     Source/ChannelOrders.h
@@ -91,6 +96,14 @@ target_link_libraries(Downmix
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
+
+add_custom_command(TARGET Downmix_VST3 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:Downmix_VST3>/../Resources"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_BINARY_DIR}/Downmix-moduleinfo.json"
+        "$<TARGET_FILE_DIR:Downmix_VST3>/../Resources/moduleinfo.json"
+    VERBATIM)
 
 # The development bundles are ad-hoc signed locally. Distribution signing and
 # notarisation are deliberately left for the release stage.

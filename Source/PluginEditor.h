@@ -14,7 +14,7 @@ public:
     void resized() override;
 
 private:
-    struct OnWaveLookAndFeel;
+    struct RusADLookAndFeel;
 
     using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
@@ -22,7 +22,7 @@ private:
     void selectAdjacentPreset (int direction);
 
     DownmixAudioProcessor& audioProcessor;
-    std::unique_ptr<OnWaveLookAndFeel> onWaveLookAndFeel;
+    std::unique_ptr<RusADLookAndFeel> rusadLookAndFeel;
 
     juce::Label titleLabel;
     juce::Label formatLabel;
@@ -38,8 +38,8 @@ private:
     std::unique_ptr<ButtonAttachment> boostCenterAttachment;
     std::unique_ptr<ButtonAttachment> dropLfeAttachment;
 
-    juce::Image onWaveLogo;
-    juce::Rectangle<int> onWaveLogoBounds;
+    juce::Image RusADLogo;
+    juce::Rectangle<int> RusADLogoBounds;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DownmixAudioProcessorEditor)
 };
