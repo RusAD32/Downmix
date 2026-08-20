@@ -413,6 +413,14 @@ void testEditorContract (DownmixAudioProcessor& processor,
     expect (! obsoleteFooterFound,
             "editor omits the redundant input/output footer");
 
+    const auto headerSnapshot = editor->createComponentSnapshot (
+        editor->getLocalBounds(), true);
+    const auto logoPixel = headerSnapshot.getPixelAt (30, 45);
+    expect (logoPixel.getRed() > 220
+                && logoPixel.getGreen() > 220
+                && logoPixel.getBlue() > 220,
+            "embedded SVG RusAD logo paints in the editor header");
+
     if (orderBox != nullptr && previousButton != nullptr && nextButton != nullptr)
     {
         for (auto presetIndex = 0; presetIndex < orderBox->getNumItems(); ++presetIndex)

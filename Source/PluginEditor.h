@@ -38,7 +38,7 @@ private:
     std::unique_ptr<ButtonAttachment> boostCenterAttachment;
     std::unique_ptr<ButtonAttachment> dropLfeAttachment;
 
-    juce::Image RusADLogo;
+    std::unique_ptr<juce::Drawable> RusADLogo;
     juce::Rectangle<int> RusADLogoBounds;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DownmixAudioProcessorEditor)

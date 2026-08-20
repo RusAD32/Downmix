@@ -24,16 +24,16 @@ juce::String makePresetMenuText (const downmix::ChannelOrderPreset& preset)
 }
 
 void drawRusADLogo (juce::Graphics& graphics,
-                    const juce::Image& RusADLogo,
+                    const juce::Drawable* RusADLogo,
                     juce::Rectangle<float> bounds)
 {
-    if (RusADLogo.isValid())
+    if (RusADLogo != nullptr)
     {
         graphics.saveState();
         graphics.setOpacity (1.0f);
-        graphics.drawImage (RusADLogo, bounds,
-                            juce::RectanglePlacement::centred,
-                            false);
+        RusADLogo->drawWithin (graphics, bounds,
+                              juce::RectanglePlacement::centred,
+                              1.0f);
         graphics.restoreState();
     }
 }
@@ -278,9 +278,10 @@ DownmixAudioProcessorEditor::DownmixAudioProcessorEditor (DownmixAudioProcessor&
 {
     setLookAndFeel (rusadLookAndFeel.get());
     setOpaque (true);
-    RusADLogo = juce::ImageCache::getFromMemory (
-        BinaryData::RusADLogo_png,
-        BinaryData::RusADLogo_pngSize);
+    RusADLogo = juce::Drawable::createFromImageData (
+        BinaryData::RusADLogo_svg,
+        BinaryData::RusADLogo_svgSize);
+    jassert (RusADLogo != nullptr);
 
     titleLabel.setText ("DOWNMIX", juce::dontSendNotification);
     titleLabel.setFont (juce::FontOptions { 24.0f, juce::Font::bold });
@@ -348,7 +349,7 @@ void DownmixAudioProcessorEditor::paint (juce::Graphics& graphics)
     graphics.fillRoundedRectangle (panel, 10.0f);
     graphics.setColour (borderColour);
     graphics.drawRoundedRectangle (panel.reduced (0.5f), 10.0f, 1.0f);
-    drawRusADLogo (graphics, RusADLogo, RusADLogoBounds.toFloat());
+    drawRusADLogo (graphics, RusADLogo.get(), RusADLogoBounds.toFloat());
 }
 
 void DownmixAudioProcessorEditor::resized()

@@ -63,7 +63,7 @@ juce_generate_juce_header(Downmix)
 juce_add_binary_data(DownmixResources
     NAMESPACE BinaryData
     SOURCES
-        Resources/RusADLogo.png)
+        Resources/RusADLogo.svg)
 
 configure_file(
     Resources/moduleinfo.json.in
