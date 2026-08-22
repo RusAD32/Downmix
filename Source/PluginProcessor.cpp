@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 
 #include <cmath>
+#include <utility>
 
 namespace
 {
@@ -94,19 +95,20 @@ void processMatrix (juce::AudioBuffer<float>& buffer,
 
 DownmixAudioProcessor::DownmixAudioProcessor (bool useGlobalSettings)
     : DownmixAudioProcessor (useGlobalSettings
-                                 ? &downmix::GlobalSettingsStore::instance()
-                                 : nullptr)
+                                 ? downmix::GlobalSettingsStore::sharedInstance()
+                                 : std::shared_ptr<downmix::GlobalSettingsStore> {})
 {
 }
 
 DownmixAudioProcessor::DownmixAudioProcessor (
     downmix::GlobalSettingsStore& settingsStore)
-    : DownmixAudioProcessor (&settingsStore)
+    : DownmixAudioProcessor (std::shared_ptr<downmix::GlobalSettingsStore> (
+          &settingsStore, [] (downmix::GlobalSettingsStore*) {}))
 {
 }
 
 DownmixAudioProcessor::DownmixAudioProcessor (
-    downmix::GlobalSettingsStore* settingsStore)
+    std::shared_ptr<downmix::GlobalSettingsStore> settingsStore)
 #ifndef JucePlugin_PreferredChannelConfigurations
     : AudioProcessor (BusesProperties()
                           .withInput ("5.1 Input",
@@ -116,12 +118,12 @@ DownmixAudioProcessor::DownmixAudioProcessor (
       parameters (*this, nullptr, "DownmixState", createParameterLayout (
           settingsStore != nullptr ? settingsStore->load()
                                    : downmix::PersistentValues {})),
-      globalSettingsStore (settingsStore)
+      globalSettingsStore (std::move (settingsStore))
 #else
     : parameters (*this, nullptr, "DownmixState", createParameterLayout (
           settingsStore != nullptr ? settingsStore->load()
                                    : downmix::PersistentValues {})),
-      globalSettingsStore (settingsStore)
+      globalSettingsStore (std::move (settingsStore))
 #endif
 {
     channelOrderValue = parameters.getRawParameterValue (

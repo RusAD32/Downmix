@@ -11,10 +11,18 @@ constexpr auto dropLfeKey = "dropLfe";
 
 namespace downmix
 {
-GlobalSettingsStore& GlobalSettingsStore::instance()
+std::shared_ptr<GlobalSettingsStore> GlobalSettingsStore::sharedInstance()
 {
-    static GlobalSettingsStore store;
-    return store;
+    static std::mutex instanceMutex;
+    static std::weak_ptr<GlobalSettingsStore> weakInstance;
+    const std::scoped_lock lock (instanceMutex);
+
+    if (auto instance = weakInstance.lock())
+        return instance;
+
+    auto instance = std::shared_ptr<GlobalSettingsStore> (new GlobalSettingsStore());
+    weakInstance = instance;
+    return instance;
 }
 
 GlobalSettingsStore::GlobalSettingsStore()

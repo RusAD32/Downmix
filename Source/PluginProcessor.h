@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 
 #include <cstdint>
+#include <memory>
 
 #include "GlobalSettings.h"
 
@@ -49,7 +50,8 @@ public:
     }
 
 private:
-    explicit DownmixAudioProcessor (downmix::GlobalSettingsStore* settingsStore);
+    explicit DownmixAudioProcessor (
+        std::shared_ptr<downmix::GlobalSettingsStore> settingsStore);
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout (
         downmix::PersistentValues defaults);
@@ -60,7 +62,7 @@ private:
     void updateProcessingConfig (const juce::String& parameterId, float newValue) noexcept;
 
     juce::AudioProcessorValueTreeState parameters;
-    downmix::GlobalSettingsStore* const globalSettingsStore;
+    const std::shared_ptr<downmix::GlobalSettingsStore> globalSettingsStore;
     std::atomic<float>* channelOrderValue = nullptr;
     std::atomic<float>* boostCenterValue = nullptr;
     std::atomic<float>* dropLfeValue = nullptr;

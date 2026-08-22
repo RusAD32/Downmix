@@ -122,6 +122,8 @@ endif()
 option(DOWNMIX_BUILD_TESTS "Build the Downmix processor tests" ON)
 set(DOWNMIX_PLUGINVAL_EXECUTABLE "" CACHE FILEPATH
     "Optional pluginval executable used by the DownmixPluginval target")
+option(DOWNMIX_PLUGINVAL_SKIP_GUI_TESTS
+    "Skip pluginval tests that require an interactive desktop" OFF)
 
 if (DOWNMIX_PLUGINVAL_EXECUTABLE)
     if (NOT EXISTS "${DOWNMIX_PLUGINVAL_EXECUTABLE}")
@@ -137,11 +139,18 @@ if (DOWNMIX_PLUGINVAL_EXECUTABLE)
         message(FATAL_ERROR "JUCE_PLUGIN_ARTEFACT_FILE is not set for Downmix_VST3")
     endif()
 
+    set(downmix_pluginval_arguments
+        --strictness-level 5
+        --validate-in-process)
+
+    if (DOWNMIX_PLUGINVAL_SKIP_GUI_TESTS)
+        list(APPEND downmix_pluginval_arguments --skip-gui-tests)
+    endif()
+
     add_custom_target(DownmixPluginval
         COMMAND ${CMAKE_COMMAND} -E make_directory "${downmix_pluginval_output}"
         COMMAND "${DOWNMIX_PLUGINVAL_EXECUTABLE}"
-            --strictness-level 5
-            --validate-in-process
+            ${downmix_pluginval_arguments}
             --output-dir "${downmix_pluginval_output}"
             "${downmix_pluginval_target}"
         DEPENDS Downmix_VST3
