@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 
+#include <memory>
 #include <mutex>
 
 namespace downmix
@@ -16,7 +17,10 @@ struct PersistentValues
 class GlobalSettingsStore final
 {
 public:
-    static GlobalSettingsStore& instance();
+    // The shared store must be destroyed with the last plug-in instance, while
+    // JUCE's event system is still alive. A function-local store would instead
+    // be destroyed from DllMain during FreeLibrary on Windows.
+    static std::shared_ptr<GlobalSettingsStore> sharedInstance();
 
     // The explicit-file overload keeps persistence testable without touching
     // the user's real settings.

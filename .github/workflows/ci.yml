@@ -155,6 +155,12 @@ jobs:
           cmake --build --preset linux-release-x64
           --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
           --parallel 4
+      - name: Ensure virtual X server
+        run: |
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends xauth xvfb
+          fi
       - name: Unit and factory tests
         run: xvfb-run -a ctest --preset linux-release-x64 --output-on-failure
       - name: Performance diagnostic
