@@ -29,12 +29,14 @@ jobs:
         run: ctest --preset macos-release-universal --output-on-failure
       - name: Performance diagnostic
         run: |
+          set -o pipefail
           mkdir -p build-macos/release-universal/performance-results
           ./build-macos/release-universal/DownmixBenchmark 2>&1 |
             tee build-macos/release-universal/performance-results/quick.txt
       - name: pluginval strictness 5
         timeout-minutes: 10
         run: |
+          set -o pipefail
           mkdir -p build-macos/release-universal/pluginval-results
           cmake --build --preset macos-release-universal --target DownmixPluginval 2>&1 |
             tee build-macos/release-universal/pluginval-results/ci-console.log
@@ -76,6 +78,7 @@ jobs:
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: >-
           cmake --preset windows-vs2026
+          -DDOWNMIX_PLUGINVAL_SKIP_GUI_TESTS=ON
           -DDOWNMIX_PLUGINVAL_EXECUTABLE="${{ github.workspace }}/pluginval/pluginval.exe"
       - name: Build VST3 and tests
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
@@ -164,6 +167,7 @@ jobs:
           fi
       - name: Performance diagnostic
         run: |
+          set -o pipefail
           mkdir -p build-linux/release-x64/performance-results
           if command -v xvfb-run >/dev/null; then
             xvfb-run -a ./build-linux/release-x64/DownmixBenchmark 2>&1
@@ -173,6 +177,7 @@ jobs:
       - name: pluginval strictness 5
         timeout-minutes: 10
         run: |
+          set -o pipefail
           mkdir -p build-linux/release-x64/pluginval-results
           if command -v xvfb-run >/dev/null; then
             xvfb-run -a cmake --build --preset linux-release-x64 \

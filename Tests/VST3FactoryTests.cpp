@@ -169,7 +169,6 @@ private:
 bool checkBuses (Steinberg::IPluginFactory& factory,
                  const Steinberg::PClassInfo2& classInfo)
 {
-    std::cerr << "factory-test: creating component\n";
     void* object = nullptr;
 
     if (factory.createInstance (classInfo.cid, Steinberg::Vst::IComponent::iid, &object)
@@ -180,7 +179,6 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
     auto* component = static_cast<Steinberg::Vst::IComponent*> (object);
     auto ok = true;
 
-    std::cerr << "factory-test: initializing component\n";
     if (component->initialize (nullptr) != Steinberg::kResultOk)
     {
         component->release();
@@ -203,7 +201,6 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
     {
         auto* controller = static_cast<Steinberg::Vst::IEditController*> (controllerObject);
 
-        std::cerr << "factory-test: initializing controller\n";
         if (controller->initialize (nullptr) != Steinberg::kResultOk)
         {
             std::cerr << "Downmix edit controller could not be initialized\n";
@@ -246,11 +243,9 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
             if (componentConnection != nullptr)
                 componentConnection->release();
 
-            std::cerr << "factory-test: terminating controller\n";
             controller->terminate();
         }
 
-        std::cerr << "factory-test: releasing controller\n";
         controller->release();
     }
 
@@ -288,7 +283,6 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
         setup.maxSamplesPerBlock = 512;
         setup.sampleRate = 48000.0;
 
-        std::cerr << "factory-test: activating processor\n";
         if (audioProcessor->setupProcessing (setup) != Steinberg::kResultOk
             || component->setActive (true) != Steinberg::kResultOk)
         {
@@ -306,15 +300,11 @@ bool checkBuses (Steinberg::IPluginFactory& factory,
             component->setActive (false);
         }
 
-        std::cerr << "factory-test: releasing audio processor\n";
         audioProcessor->release();
     }
 
-    std::cerr << "factory-test: terminating component\n";
     component->terminate();
-    std::cerr << "factory-test: releasing component\n";
     component->release();
-    std::cerr << "factory-test: component checks complete\n";
     return ok;
 }
 } // namespace
@@ -329,14 +319,12 @@ int main (int argc, char** argv)
 
     Vst3Module module;
 
-    std::cerr << "factory-test: loading module\n";
     if (! module.open (argv[1]))
     {
         std::cerr << "Could not load the Downmix VST3 module\n";
         return 1;
     }
 
-    std::cerr << "factory-test: obtaining factory\n";
     auto* factory = module.createFactory();
     void* factory2Object = nullptr;
     auto ok = factory != nullptr
@@ -370,7 +358,6 @@ int main (int argc, char** argv)
     if (factory != nullptr)
         factory->release();
 
-    std::cerr << "factory-test: unloading module\n";
     ok = module.close() && ok;
 
     if (ok)
