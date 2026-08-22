@@ -155,26 +155,32 @@ jobs:
           cmake --build --preset linux-release-x64
           --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
           --parallel 4
-      - name: Ensure virtual X server
-        run: |
-          if ! command -v xvfb-run >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install --no-install-recommends xauth xvfb
-          fi
       - name: Unit and factory tests
-        run: xvfb-run -a ctest --preset linux-release-x64 --output-on-failure
+        run: |
+          if command -v xvfb-run >/dev/null; then
+            xvfb-run -a ctest --preset linux-release-x64 --output-on-failure
+          else
+            ctest --preset linux-release-x64 --output-on-failure
+          fi
       - name: Performance diagnostic
         run: |
           mkdir -p build-linux/release-x64/performance-results
-          xvfb-run -a ./build-linux/release-x64/DownmixBenchmark 2>&1 |
-            tee build-linux/release-x64/performance-results/quick.txt
+          if command -v xvfb-run >/dev/null; then
+            xvfb-run -a ./build-linux/release-x64/DownmixBenchmark 2>&1
+          else
+            ./build-linux/release-x64/DownmixBenchmark 2>&1
+          fi | tee build-linux/release-x64/performance-results/quick.txt
       - name: pluginval strictness 5
         timeout-minutes: 10
         run: |
           mkdir -p build-linux/release-x64/pluginval-results
-          xvfb-run -a cmake --build --preset linux-release-x64 \
-            --target DownmixPluginval 2>&1 |
-            tee build-linux/release-x64/pluginval-results/ci-console.log
+          if command -v xvfb-run >/dev/null; then
+            xvfb-run -a cmake --build --preset linux-release-x64 \
+              --target DownmixPluginval 2>&1
+          else
+            cmake --build --preset linux-release-x64 \
+              --target DownmixPluginval 2>&1
+          fi | tee build-linux/release-x64/pluginval-results/ci-console.log
       - name: Stage Linux VST3
         run: |
           mkdir -p dist

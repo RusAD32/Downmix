@@ -5,6 +5,7 @@
 #include "ParameterIds.h"
 
 #include <array>
+#include <iostream>
 
 namespace
 {
@@ -276,12 +277,15 @@ DownmixAudioProcessorEditor::DownmixAudioProcessorEditor (DownmixAudioProcessor&
       audioProcessor (p),
       rusadLookAndFeel (std::make_unique<RusADLookAndFeel>())
 {
+    std::cerr << "editor-test: constructor begin\n";
     setLookAndFeel (rusadLookAndFeel.get());
     setOpaque (true);
+    std::cerr << "editor-test: loading logo\n";
     RusADLogo = juce::Drawable::createFromImageData (
         BinaryData::RusADLogo_svg,
         BinaryData::RusADLogo_svgSize);
     jassert (RusADLogo != nullptr);
+    std::cerr << "editor-test: logo loaded\n";
 
     titleLabel.setText ("DOWNMIX", juce::dontSendNotification);
     titleLabel.setFont (juce::FontOptions { 24.0f, juce::Font::bold });
@@ -317,6 +321,7 @@ DownmixAudioProcessorEditor::DownmixAudioProcessorEditor (DownmixAudioProcessor&
     for (auto* component : components)
         addAndMakeVisible (*component);
 
+    std::cerr << "editor-test: creating attachments\n";
     auto& state = audioProcessor.getParameters();
     channelOrderAttachment = std::make_unique<ComboBoxAttachment> (
         state, downmix::ParameterIds::channelOrder, channelOrderBox);
@@ -327,15 +332,19 @@ DownmixAudioProcessorEditor::DownmixAudioProcessorEditor (DownmixAudioProcessor&
 
     setResizable (false, false);
     setSize (480, 230);
+    std::cerr << "editor-test: constructor complete\n";
 }
 
 DownmixAudioProcessorEditor::~DownmixAudioProcessorEditor()
 {
+    std::cerr << "editor-test: destructor begin\n";
     setLookAndFeel (nullptr);
+    std::cerr << "editor-test: destructor body complete\n";
 }
 
 void DownmixAudioProcessorEditor::paint (juce::Graphics& graphics)
 {
+    std::cerr << "editor-test: paint begin\n";
     juce::ColourGradient gradient (backgroundSoftColour,
                                     0.0f, 0.0f,
                                     backgroundColour,
@@ -350,10 +359,12 @@ void DownmixAudioProcessorEditor::paint (juce::Graphics& graphics)
     graphics.setColour (borderColour);
     graphics.drawRoundedRectangle (panel.reduced (0.5f), 10.0f, 1.0f);
     drawRusADLogo (graphics, RusADLogo.get(), RusADLogoBounds.toFloat());
+    std::cerr << "editor-test: paint complete\n";
 }
 
 void DownmixAudioProcessorEditor::resized()
 {
+    std::cerr << "editor-test: resized begin\n";
     auto area = getLocalBounds().reduced (28, 22);
 
     auto header = area.removeFromTop (42);
@@ -378,6 +389,7 @@ void DownmixAudioProcessorEditor::resized()
     toggles.removeFromLeft (gap);
     dropLfeToggle.setBounds (toggles);
 
+    std::cerr << "editor-test: resized complete\n";
 }
 
 void DownmixAudioProcessorEditor::selectAdjacentPreset (int direction)
