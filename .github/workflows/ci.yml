@@ -150,9 +150,14 @@ jobs:
           cmake -E chdir pluginval cmake -E tar xf ../pluginval.zip
           chmod +x pluginval/pluginval
       - name: Configure Linux x64 Release
-        run: >-
-          cmake --preset linux-release-x64
-          -DDOWNMIX_PLUGINVAL_EXECUTABLE=${{ github.workspace }}/pluginval/pluginval
+        run: |
+          pluginval_skip_gui_tests=OFF
+          if ! command -v xvfb-run >/dev/null; then
+            pluginval_skip_gui_tests=ON
+          fi
+          cmake --preset linux-release-x64 \
+            -DDOWNMIX_PLUGINVAL_SKIP_GUI_TESTS=${pluginval_skip_gui_tests} \
+            -DDOWNMIX_PLUGINVAL_EXECUTABLE=${{ github.workspace }}/pluginval/pluginval
       - name: Build VST3 and tests
         run: >-
           cmake --build --preset linux-release-x64
