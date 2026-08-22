@@ -6,7 +6,7 @@ on:
 
 jobs:
   macos:
-    runs-on: macos-14
+    runs-on: [self-hosted, macOS, ARM64, repo-Downmix]
     steps:
       - uses: actions/checkout@v7
       - name: Download pluginval 1.0.4
@@ -62,61 +62,60 @@ jobs:
           if-no-files-found: ignore
 
   windows:
-    runs-on: windows-2022
+    runs-on: [self-hosted, Windows, X64, repo-Downmix]
     steps:
       - uses: actions/checkout@v7
       - name: Download pluginval 1.0.4
-        shell: pwsh
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: |
           Invoke-WebRequest `
             https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip `
             -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval
       - name: Configure Release
-        shell: pwsh
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: >-
-          cmake -S . -B build-ci -G "Visual Studio 17 2022" -A x64
-          -DDOWNMIX_BUILD_TESTS=ON
+          cmake --preset windows-vs2026
           -DDOWNMIX_PLUGINVAL_EXECUTABLE="${{ github.workspace }}/pluginval/pluginval.exe"
       - name: Build VST3 and tests
-        shell: pwsh
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: >-
-          cmake --build build-ci --config Release
+          cmake --build --preset windows-release
           --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
           --parallel 4
       - name: Processor tests
-        shell: pwsh
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         timeout-minutes: 2
         run: >-
-          ctest --test-dir build-ci -C Release
+          ctest --preset windows-release
           --tests-regex Downmix.Processor --output-on-failure
       - name: VST3 factory test
-        shell: pwsh
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         timeout-minutes: 2
         run: >-
-          ctest --test-dir build-ci -C Release
+          ctest --preset windows-release
           --tests-regex Downmix.VST3Factory --output-on-failure
       - name: Performance diagnostic
-        shell: pwsh
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: |
-          New-Item -ItemType Directory -Force build-ci/performance-results | Out-Null
-          & build-ci/Release/DownmixBenchmark.exe 2>&1 |
-            Tee-Object build-ci/performance-results/quick.txt
+          New-Item -ItemType Directory -Force build/windows-vs2026/performance-results | Out-Null
+          & build/windows-vs2026/Release/DownmixBenchmark.exe 2>&1 |
+            Tee-Object build/windows-vs2026/performance-results/quick.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: pluginval strictness 5
         timeout-minutes: 10
-        shell: pwsh
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: |
-          New-Item -ItemType Directory -Force build-ci/pluginval-results | Out-Null
-          cmake --build build-ci --config Release --target DownmixPluginval 2>&1 |
-            Tee-Object build-ci/pluginval-results/ci-console.log
+          New-Item -ItemType Directory -Force build/windows-vs2026/pluginval-results | Out-Null
+          cmake --build --preset windows-release --target DownmixPluginval 2>&1 |
+            Tee-Object build/windows-vs2026/pluginval-results/ci-console.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage Windows VST3
-        shell: pwsh
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive `
-            -Path "build-ci/Downmix_artefacts/Release/VST3/Downmix.vst3" `
+            -Path "build/windows-vs2026/Downmix_artefacts/Release/VST3/Downmix.vst3" `
             -DestinationPath "dist/Downmix-Windows-x64.zip"
       - name: Upload Windows x64 VST3
         uses: actions/upload-artifact@v7
@@ -131,12 +130,12 @@ jobs:
         with:
           name: Downmix-validation-Windows
           path: |
-            build-ci/pluginval-results
-            build-ci/performance-results
+            build/windows-vs2026/pluginval-results
+            build/windows-vs2026/performance-results
           if-no-files-found: ignore
 
   linux:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, repo-Downmix]
     steps:
       - uses: actions/checkout@v7
       - name: Download pluginval 1.0.4
@@ -146,25 +145,6 @@ jobs:
             --output pluginval.zip
           unzip -q pluginval.zip -d pluginval
           chmod +x pluginval/pluginval
-      - name: Install JUCE Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends \
-            libasound2-dev \
-            libfontconfig1-dev \
-            libfreetype-dev \
-            libjack-jackd2-dev \
-            libx11-dev \
-            libxcomposite-dev \
-            libxcursor-dev \
-            libxext-dev \
-            libxinerama-dev \
-            libxrandr-dev \
-            libxrender-dev \
-            ladspa-sdk \
-            ninja-build \
-            xauth \
-            xvfb
       - name: Configure Linux x64 Release
         run: >-
           cmake --preset linux-release-x64
