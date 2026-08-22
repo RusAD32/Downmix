@@ -9,6 +9,12 @@ jobs:
     runs-on: [self-hosted, macOS, ARM64, repo-Downmix]
     steps:
       - uses: actions/checkout@v7
+      - name: Reuse local JUCE 8.0.12 checkout
+        run: |
+          local_juce_path="${HOME}/vst/src/JUCE-8.0.12"
+          if [[ -z "${JUCE_PATH:-}" && -f "${local_juce_path}/CMakeLists.txt" ]]; then
+            echo "JUCE_PATH=${local_juce_path}" >> "${GITHUB_ENV}"
+          fi
       - name: Download pluginval 1.0.4
         run: |
           curl --fail --location \
