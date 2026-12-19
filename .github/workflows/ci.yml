@@ -1,20 +1,28 @@
-name: Build, test and validate
+name: Release VST3 binaries
 
 on:
   push:
-  pull_request:
+    tags: ['**']
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+# Serialize overlapping tag and release events without interrupting validation.
+concurrency:
+  group: vst3-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   macos:
-    runs-on: [self-hosted, macOS, ARM64, repo-Downmix]
+    if: github.event_name == 'release' || (github.event.created && !github.event.deleted)
+    runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: Reuse local JUCE 8.0.12 checkout
-        run: |
-          local_juce_path="${HOME}/vst/src/JUCE-8.0.12"
-          if [[ -z "${JUCE_PATH:-}" && -f "${local_juce_path}/CMakeLists.txt" ]]; then
-            echo "JUCE_PATH=${local_juce_path}" >> "${GITHUB_ENV}"
-          fi
+        with:
+          persist-credentials: false
       - name: Download pluginval 1.0.4
         run: |
           curl --fail --location \
@@ -32,7 +40,7 @@ jobs:
         run: >-
           cmake --build --preset macos-release-universal
           --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
-          --parallel 4
+          --parallel 2
       - name: Run processor, factory, Steinberg extended and pluginval level 10 tests
         timeout-minutes: 25
         run: >-
@@ -69,9 +77,13 @@ jobs:
           retention-days: 30
 
   windows:
-    runs-on: [self-hosted, Windows, X64, repo-Downmix]
+    if: github.event_name == 'release' || (github.event.created && !github.event.deleted)
+    runs-on: windows-2025
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Download pluginval 1.0.4
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: |
@@ -82,34 +94,34 @@ jobs:
       - name: Configure Release with both validators
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: >-
-          cmake --preset windows-vs2026
+          cmake -S . -B build/windows-x64 -A x64
           -DDOWNMIX_BUILD_VALIDATOR=ON
           -DDOWNMIX_PLUGINVAL_SKIP_GUI_TESTS=OFF
           -DDOWNMIX_PLUGINVAL_EXECUTABLE="${{ github.workspace }}/pluginval/pluginval.exe"
       - name: Build VST3 and tests
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: >-
-          cmake --build --preset windows-release
+          cmake --build build/windows-x64 --config Release
           --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
-          --parallel 4
+          --parallel 2
       - name: Run processor, factory, Steinberg extended and pluginval level 10 tests
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         timeout-minutes: 25
         run: >-
-          ctest --preset windows-release --no-tests=error --output-on-failure
+          ctest --test-dir build/windows-x64 -C Release --no-tests=error --output-on-failure
       - name: Performance diagnostic
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: |
-          New-Item -ItemType Directory -Force build/windows-vs2026/performance-results | Out-Null
-          & build/windows-vs2026/Release/DownmixBenchmark.exe 2>&1 |
-            Tee-Object build/windows-vs2026/performance-results/quick.txt
+          New-Item -ItemType Directory -Force build/windows-x64/performance-results | Out-Null
+          & build/windows-x64/Release/DownmixBenchmark.exe 2>&1 |
+            Tee-Object build/windows-x64/performance-results/quick.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage Windows VST3
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command "& '{0}'"
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive `
-            -Path "build/windows-vs2026/Downmix_artefacts/Release/VST3/Downmix.vst3" `
+            -Path "build/windows-x64/Downmix_artefacts/Release/VST3/Downmix.vst3" `
             -DestinationPath "dist/Downmix-Windows-x64.zip"
       - name: Upload Windows x64 VST3
         uses: actions/upload-artifact@v7
@@ -124,16 +136,26 @@ jobs:
         with:
           name: Downmix-validation-Windows
           path: |
-            build/windows-vs2026/Testing/Temporary/LastTest.log
-            build/windows-vs2026/pluginval-results
-            build/windows-vs2026/performance-results
+            build/windows-x64/Testing/Temporary/LastTest.log
+            build/windows-x64/pluginval-results
+            build/windows-x64/performance-results
           if-no-files-found: warn
           retention-days: 30
 
   linux:
-    runs-on: [self-hosted, Linux, X64, repo-Downmix]
+    if: github.event_name == 'release' || (github.event.created && !github.event.deleted)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Linux build and headless GUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build xvfb xauth \
+            libasound2-dev libfontconfig1-dev libfreetype-dev libgl1-mesa-dev \
+            libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev
       - name: Download pluginval 1.0.4
         run: |
           curl --fail --location \
@@ -152,7 +174,7 @@ jobs:
         run: >-
           cmake --build --preset linux-release-x64
           --target Downmix_VST3 DownmixTests DownmixBenchmark DownmixVST3FactoryTests
-          --parallel 4
+          --parallel 2
       - name: Run processor, factory, Steinberg extended and pluginval level 10 tests
         timeout-minutes: 25
         run: >-
