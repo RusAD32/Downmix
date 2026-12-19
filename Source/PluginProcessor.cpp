@@ -207,9 +207,9 @@ void DownmixAudioProcessor::setCurrentProgram (int)
 {
 }
 
-const juce::String DownmixAudioProcessor::getProgramName (int)
+const juce::String DownmixAudioProcessor::getProgramName (int index)
 {
-    return {};
+    return index == 0 ? juce::String ("Default") : juce::String();
 }
 
 void DownmixAudioProcessor::changeProgramName (int, const juce::String&)

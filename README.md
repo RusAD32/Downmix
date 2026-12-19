@@ -74,14 +74,34 @@ cmake --build --preset linux-release-x64 --target Downmix_VST3 DownmixTests Down
 ctest --preset linux-release-x64
 ```
 
-## Continuous integration
+## VST3 validation
 
-Every push and pull request builds and tests Release VST3 bundles on macOS,
-Windows, and Linux. Each job runs the processor and VST3-factory tests, records
-the non-gating `DownmixBenchmark` diagnostic, and validates the bundle with
-pluginval 1.0.4 at strictness level 5. The workflow publishes the platform VST3
-archive and the benchmark/pluginval logs as separate downloadable artifacts for
-30 days.
+CI gates the macOS, Windows and Linux release bundles on four CTest checks.
+The processor and factory tests cover plug-in-specific behaviour. The Steinberg
+VST3 SDK validator runs its extended suite (`-e`), and pluginval 1.0.4 runs at
+strictness 10 with GUI tests and a reproducible random seed. Both tools load the
+built VST3 bundle. The workflow retains the CTest log and pluginval report for
+30 days, including on failure.
 
-See `DEVELOPMENT_PLAN.md` for the completed automated checks and remaining
-host validation.
+For the same checks locally, install [pluginval](https://github.com/Tracktion/pluginval/releases/tag/v1.0.4),
+then use a native build with CMake 3.25 or newer and Git. On Linux, install
+Xvfb and xauth for headless editor testing.
+
+```sh
+cmake --preset linux-release-x64 \
+  -DDOWNMIX_BUILD_VALIDATOR=ON \
+  -DDOWNMIX_PLUGINVAL_EXECUTABLE=/absolute/path/to/pluginval
+cmake --build --preset linux-release-x64 --parallel 4 \
+  --target Downmix_VST3 DownmixTests DownmixVST3FactoryTests
+xvfb-run -a ctest --preset linux-release-x64 --no-tests=error --output-on-failure
+```
+
+The first build fetches Steinberg SDK 3.8.1 build 84 and builds just the validator
+and its dependencies. To use an existing validator, configure with
+`-DDOWNMIX_BUILD_VALIDATOR=OFF -DDOWNMIX_VST3_VALIDATOR=/absolute/path/to/validator`.
+Both external checks are optional in a normal local build. With both configured,
+run just those checks with `ctest --preset linux-release-x64 -L external` under
+a display, or build the individual `DownmixSteinberg` and `DownmixPluginval` targets.
+
+CI also publishes the non-gating `DownmixBenchmark` diagnostic. See
+`DEVELOPMENT_PLAN.md` for the remaining manual host checks.

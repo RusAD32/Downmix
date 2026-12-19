@@ -120,43 +120,6 @@ if (APPLE)
 endif()
 
 option(DOWNMIX_BUILD_TESTS "Build the Downmix processor tests" ON)
-set(DOWNMIX_PLUGINVAL_EXECUTABLE "" CACHE FILEPATH
-    "Optional pluginval executable used by the DownmixPluginval target")
-option(DOWNMIX_PLUGINVAL_SKIP_GUI_TESTS
-    "Skip pluginval tests that require an interactive desktop" OFF)
-
-if (DOWNMIX_PLUGINVAL_EXECUTABLE)
-    if (NOT EXISTS "${DOWNMIX_PLUGINVAL_EXECUTABLE}")
-        message(FATAL_ERROR
-            "DOWNMIX_PLUGINVAL_EXECUTABLE does not exist: ${DOWNMIX_PLUGINVAL_EXECUTABLE}")
-    endif()
-
-    set(downmix_pluginval_output "${CMAKE_CURRENT_BINARY_DIR}/pluginval-results")
-    get_target_property(downmix_pluginval_target
-        Downmix_VST3 JUCE_PLUGIN_ARTEFACT_FILE)
-
-    if (NOT downmix_pluginval_target)
-        message(FATAL_ERROR "JUCE_PLUGIN_ARTEFACT_FILE is not set for Downmix_VST3")
-    endif()
-
-    set(downmix_pluginval_arguments
-        --strictness-level 5
-        --validate-in-process)
-
-    if (DOWNMIX_PLUGINVAL_SKIP_GUI_TESTS)
-        list(APPEND downmix_pluginval_arguments --skip-gui-tests)
-    endif()
-
-    add_custom_target(DownmixPluginval
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${downmix_pluginval_output}"
-        COMMAND "${DOWNMIX_PLUGINVAL_EXECUTABLE}"
-            ${downmix_pluginval_arguments}
-            --output-dir "${downmix_pluginval_output}"
-            "${downmix_pluginval_target}"
-        DEPENDS Downmix_VST3
-        USES_TERMINAL
-        VERBATIM)
-endif()
 
 if (DOWNMIX_BUILD_TESTS)
     enable_testing()
@@ -237,3 +200,5 @@ if (DOWNMIX_BUILD_TESTS)
         set_tests_properties(Downmix.VST3Factory PROPERTIES TIMEOUT 60)
     endif()
 endif()
+
+include(cmake/Validation.cmake)

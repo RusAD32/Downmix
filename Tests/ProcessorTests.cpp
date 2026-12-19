@@ -111,6 +111,15 @@ void testStrictBusLayout (DownmixAudioProcessor& processor)
     expect (processor.isBusesLayoutSupported (supportedLayout),
             "5.1 to stereo layout is supported");
 
+    // A malformed callback must fail silently rather than read missing channels.
+    juce::AudioBuffer<float> shortBuffer (2, 17);
+    shortBuffer.clear();
+    shortBuffer.setSample (0, 0, 1.0f);
+    shortBuffer.setSample (1, 16, -1.0f);
+    juce::MidiBuffer midi;
+    processor.processBlock (shortBuffer, midi);
+    expectNear (shortBuffer.getMagnitude (0, 17), 0.0f, "undersized input is silenced");
+
     auto stereoLayout = supportedLayout;
     stereoLayout.inputBuses.set (0, juce::AudioChannelSet::stereo());
     expect (! processor.isBusesLayoutSupported (stereoLayout),
@@ -129,6 +138,13 @@ void testStrictBusLayout (DownmixAudioProcessor& processor)
 
 void testDefaultsAndPresetContract (DownmixAudioProcessor& processor)
 {
+    expect (! processor.acceptsMidi() && ! processor.producesMidi() && ! processor.isMidiEffect(),
+            "audio effect does not expose MIDI capabilities");
+    expect (! processor.isBusesLayoutSupported (juce::AudioProcessor::BusesLayout {}),
+            "an empty host layout is rejected");
+    expect (processor.getNumPrograms() == 1 && processor.getCurrentProgram() == 0
+                && processor.getProgramName (0).trim().isNotEmpty(),
+            "the single factory program has a name for VST3 hosts");
     const auto* defaultOrder = processor.getParameters().getRawParameterValue (
         downmix::ParameterIds::channelOrder);
     const auto* defaultBoost = processor.getParameters().getRawParameterValue (
@@ -273,6 +289,16 @@ void testProjectState()
     expect (restored.getParameters().getRawParameterValue (
                 downmix::ParameterIds::dropLfe)->load() < 0.5f,
             "project state restores LFE policy");
+
+    // Bad data must leave both the selected parameters and live matrix intact.
+    juce::MemoryBlock wrongState;
+    juce::AudioProcessor::copyXmlToBinary (juce::XmlElement ("OtherPlugin"), wrongState);
+    restored.setStateInformation (wrongState.getData(), static_cast<int> (wrongState.getSize()));
+    restored.setStateInformation (savedState.getData(), static_cast<int> (savedState.getSize() / 2));
+    restored.setStateInformation (nullptr, 0);
+    expect (juce::roundToInt (restored.getParameters().getRawParameterValue (
+                downmix::ParameterIds::channelOrder)->load()) == 3,
+            "invalid project data preserves the selected channel order");
 
     float left = 0.0f;
     float right = 0.0f;
@@ -435,6 +461,27 @@ void testEditorContract (DownmixAudioProcessor& processor,
                         == preset.displayedOrder,
                     "dropdown previews the physical channel sequence");
         }
+
+        // The channel sequence must actually be visible in the custom menu.
+        const auto renderItem = [&] (const juce::String& text)
+        {
+            auto& style = orderBox->getLookAndFeel();
+            juce::Image image (juce::Image::ARGB, orderBox->getWidth(), orderBox->getHeight(), true);
+            juce::Graphics g (image);
+            style.drawPopupMenuBackground (g, image.getWidth(), image.getHeight());
+            style.drawPopupMenuItem (g, image.getBounds(), false, true, true, true,
+                                     false, text, {}, nullptr, nullptr);
+            return image;
+        };
+        const auto item = orderBox->getItemText (0);
+        const auto full = renderItem (item);
+        const auto titleOnly = renderItem (item.upToFirstOccurrenceOf ("\n", false, false));
+        int previewPixels = 0;
+        for (int y = full.getHeight() / 2; y < full.getHeight(); ++y)
+            for (int x = 0; x < full.getWidth(); ++x)
+                if (full.getPixelAt (x, y) != titleOnly.getPixelAt (x, y))
+                    ++previewPixels;
+        expect (previewPixels > 20, "preset menu renders its channel sequence below the title");
 
         orderBox->setSelectedItemIndex (0, juce::sendNotificationSync);
         previousButton->onClick();

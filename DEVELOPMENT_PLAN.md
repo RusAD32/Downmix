@@ -65,9 +65,9 @@ the LFE sample buffer.
 
 `DownmixVST3FactoryTests` dynamically loads the built VST3 and checks that it
 exposes exactly one audio component with one six-channel input bus and one
-two-channel output bus. CI runs these checks plus pluginval strictness 5 on
-macOS, Windows, and Linux, and publishes each VST3 bundle and its validation
-logs as downloadable artifacts.
+two-channel output bus. CI also runs the extended Steinberg validator
+and pluginval at strictness 10 with GUI tests on macOS, Windows, and Linux.
+Each successful build publishes the VST3 bundle and validation logs.
 
 ## Manual host verification still required per release
 
