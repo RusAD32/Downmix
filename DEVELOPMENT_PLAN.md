@@ -1,5 +1,7 @@
 # Downmix 5.1 → Stereo MVP
 
+<img src="docs/steinberg-compatible.png" width="90" alt="VST® Compatible">
+
 ## Implemented scope
 
 Downmix performs only fixed summing from six input channels to two output
@@ -63,7 +65,7 @@ a machine-dependent pass/fail threshold. The hot path uses one packed atomic
 configuration snapshot per block; the default dropped-LFE path does not touch
 the LFE sample buffer.
 
-`DownmixVST3FactoryTests` dynamically loads the built VST3 and checks that it
+`DownmixVST3FactoryTests` dynamically loads the built VST® 3 plug-in and checks that it
 exposes exactly one audio component with one six-channel input bus and one
 two-channel output bus. CI also runs the extended Steinberg validator
 and pluginval at strictness 10 with GUI tests on macOS, Windows, and Linux.
@@ -86,3 +88,9 @@ channel-order detection or special REAPER/VLC remapping to the MVP.
 7.1, Atmos, HRTF/binaural rendering, Lt/Rt encoding, headroom compensation,
 loudness normalisation, a limiter, and a user-editable matrix remain outside
 this MVP.
+
+## Distribution
+
+Include [NOTICES.txt](docs/NOTICES.txt) with the plug-in. Link the matching tag archive and the [JUCE source](https://github.com/juce-framework/JUCE/archive/29396c22c93392d6738e021b83196283d6e4d850.tar.gz) alongside the downloads. Review the notices when upgrading JUCE. The compatibility logo belongs to Steinberg and follows its [usage guidelines](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST%2B3%2BLicensing/Usage%2Bguidelines.html).
+
+VST is a registered trademark of Steinberg Media Technologies GmbH.
