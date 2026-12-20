@@ -288,6 +288,12 @@ DownmixAudioProcessorEditor::DownmixAudioProcessorEditor (DownmixAudioProcessor&
     titleLabel.setColour (juce::Label::textColourId, textColour);
     titleLabel.setJustificationType (juce::Justification::centredLeft);
 
+    // Same 24-unit icon as the Downmix entry on rusad.org.
+    const auto routes = juce::Drawable::parseSVGPath (
+        "M2 3h4l7 6h9M2 9h20M2 15h20M2 21h4l7-6h9");
+    juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)
+        .createStrokedPath (downmixMark, routes);
+
     formatLabel.setText ("5.1  >  2.0", juce::dontSendNotification);
     formatLabel.setFont (juce::FontOptions { 13.0f, juce::Font::bold });
     formatLabel.setColour (juce::Label::textColourId, secondaryTextColour);
@@ -350,6 +356,10 @@ void DownmixAudioProcessorEditor::paint (juce::Graphics& graphics)
     graphics.setColour (borderColour);
     graphics.drawRoundedRectangle (panel.reduced (0.5f), 10.0f, 1.0f);
     drawRusADLogo (graphics, RusADLogo.get(), RusADLogoBounds.toFloat());
+
+    graphics.setColour (primarySoftColour);
+    graphics.fillPath (downmixMark, juce::AffineTransform::scale (1.25f)
+                                         .translated (downmixMarkPosition));
 }
 
 void DownmixAudioProcessorEditor::resized()
@@ -361,6 +371,12 @@ void DownmixAudioProcessorEditor::resized()
     header.removeFromLeft (8);
     titleLabel.setBounds (header.removeFromLeft (192));
     formatLabel.setBounds (header.removeFromRight (108).reduced (0, 5));
+
+    const auto titleWidth = juce::GlyphArrangement::getStringWidth (
+        titleLabel.getFont(), titleLabel.getText());
+    const auto markX = titleLabel.getX() + titleLabel.getBorderSize().getLeft()
+                       + juce::roundToInt (titleWidth) + 10;
+    downmixMarkPosition = juce::Point<int> (markX, titleLabel.getBounds().getCentreY() - 15).toFloat();
 
     area.removeFromTop (8);
     selectorLabel.setBounds (area.removeFromTop (18));

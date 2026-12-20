@@ -40,6 +40,8 @@ private:
 
     std::unique_ptr<juce::Drawable> RusADLogo;
     juce::Rectangle<int> RusADLogoBounds;
+    juce::Path downmixMark;
+    juce::Point<float> downmixMarkPosition;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DownmixAudioProcessorEditor)
 };
